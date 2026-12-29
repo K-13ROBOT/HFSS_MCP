@@ -9,5 +9,6 @@
 4. **对标**:取实测,调 `check_design_targets`(measured + targets,多目标一次列全)。这是闭环的终止条件,别靠眼估。
 5. **不达标 → 定向调**:按 `failed_metrics` 和卡里"哪个自由度控哪个指标"选控制变量,走 `tuning.md`,调完回第 4 步。
    - 选不出该动谁 → `tuning.md` 的灵敏度分析
+   - 固定弱敏感变量前检查物理耦合。疑似交互、联合预测偏差大或一阶模型找不到可行点时，按[交互作用检测](interaction-analysis.md)补查，再决定是否换结构。采样扣预算，候选真解复核后回第 4 步计轮。
    - 扫了一轮方向不对、或不知道结构为什么不工作 → `diagnose-current.md`
 6. **达标后** → `capture-learning.md` 录卡片(用户确认要沉淀时)。

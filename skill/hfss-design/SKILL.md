@@ -23,7 +23,7 @@ description: >-
 | 跑 S 参数 / 完整求解一个设计 | [`flow/s-parameters.md`](flow/s-parameters.md) | 求解前 bbox + validate 两道自检不许跳 |
 | 取远场(增益/轴比/HPBW/前后比) | [`flow/farfield.md`](flow/farfield.md) | **多端口先 `set_port_excitation` 设幅相**,否则算的是同相馈电 |
 | 非标准馈电(缝隙/近耦合/CPW/差分/多层) | [`flow/feeding.md`](flow/feeding.md) | **端口 sheet 绝不赋 PE** |
-| 指标不达标要调(扫参/灵敏度/扰动法/公差/优化) | [`flow/tuning.md`](flow/tuning.md) | **收敛了就信默认网格,先查模型和设置**;多谐振结构第一次不达标就先看电流 |
+| 指标不达标要调(扫参/灵敏度/扰动法/交互作用/公差/优化) | [`flow/tuning.md`](flow/tuning.md) | **新拓扑第一次求解先看场再开扫**。尖峰不随变量动、宽频全反射时先查切面场图。收敛且无异常时信默认网格。多谐振结构首次不达标先看电流。疑似耦合或一阶预测不可达时查 `flow/interaction-analysis.md`。 |
 | 指标不对但**不知道为什么** | [`flow/diagnose-current.md`](flow/diagnose-current.md) | 一维看电流用 `get_current_along_path`(采样线非模型、开口、避开馈电点);二维/不知道看哪用 `export_field_plane` 切面场图(都在扩展分组 `field`) |
 | 腔体/滤波器/DRA,要谐振频率与 Q | [`flow/eigenmode.md`](flow/eigenmode.md) | **design 必须建成 Eigenmode 类型**,不要端口 |
 | 无限阵 / FSS / 超表面单元 | [`flow/periodic.md`](flow/periodic.md) | **不要 `create_open_region`** |
@@ -51,7 +51,9 @@ HFSS 默认自适应网格一般可靠:`analyze` 报 `converged: true` 且没有
 - **COM 参数试 2 次不通 → 停**,让用户在 AEDT 里 `Tools → Record Script To File` 手工做一次,把官方调用录出来。别继续猜参数名。
 - **同一个报错改 3 次还在 → 停**,报告现状 + 已排除的假设,让用户定方向。
 - **调不动时按"轮数 + 未达标项有没有少"数,不按"方向对不对"判**("方向对、力度不够"是最贵的自我说服):
-  - **一轮** = 改了设计变量之后的任何一次求解(单次 analyze、参扫、优化器、自己写脚本跑的都算)。
+  - **一轮** = 选定一个候选设计并用 HFSS 真解对全部目标复核一次。手工改参、参扫选优、优化器和脚本同样计数。已有真解可复用，不能重复计轮。
+  - **采样与验收分开记**。基准、预先列出的灵敏度/单变量/联合扰动和曲率样本只计求解成本。样本若被选为候选，复核时计一轮。禁止把失败的候选追记为采样。补样、换模型不重置停滞计数。
+  - 开始前列出总求解上限、预计耗时、采样点及预留验证次数，遵守用户预算。每个实际求解的参数组合（含失败、重试）都扣预算，缓存命中不重复扣。预算不足先缩减采样，耗尽即停并报告最佳已验证结果和未验证假设。无候选可验且计划已用完，直接转诊断，不能无限补样。
   - **每轮在回复里列出未达标项和当前数值**(`check_design_targets` 或任何等价的逐项对表都行)。
     匹配类指标(S11/VSWR 带内 ≤ 某值)不许只报最差点,每个频段还要报**反射环半径和环心阻抗**
     (`get_input_metrics(bands=...)` 的 `loop_check`):最差点会把"整段偏了"误读成"边频掉了"。
@@ -94,12 +96,12 @@ HFSS 默认自适应网格一般可靠:`analyze` 报 `converged: true` 且没有
   竖直馈电面 z 跨满 0→subH,同时搭到地和贴片。
 - **xy**:辐射体居中,地板/基板盖住辐射体,三者共中心。
 - 空气盒用 `create_open_region`(频率传工作频率),别手搭过小的空气盒。单位统一 mm。
-- 复现前**先列一张层叠表**(对象/材料/z 范围/xy 范围)让用户确认,再动手。
-
 - **空气盒 / 周期单元盒建完一律设成透明**(用户要求,便于在 GUI 里看清内部结构;只影响显示、不影响求解)。
   MCP 暂无对应工具,用 COM:`oEditor.ChangeProperty(["NAME:AllTabs",["NAME:Geometry3DAttributeTab",
   ["NAME:PropServers","<盒名>"],["NAME:ChangedProps",["NAME:Transparent","Value:=",0.9]]]])`。
   每个新 design 都要做一次(复制/新建 design 不会继承)。
+- 复现前**先列一张层叠表**(对象/材料/z 范围/xy 范围)让用户确认,再动手。
+
 ## 5. 2D sheet → 导体
 - `create_rectangle` / `create_polyline` / `create_circle` 建的是 sheet,本身不是导体;当导体用要 `assign_perfect_e`。
   **端口 sheet 不要赋 PE**。
