@@ -96,6 +96,10 @@ HFSS 默认自适应网格一般可靠:`analyze` 报 `converged: true` 且没有
 - 空气盒用 `create_open_region`(频率传工作频率),别手搭过小的空气盒。单位统一 mm。
 - 复现前**先列一张层叠表**(对象/材料/z 范围/xy 范围)让用户确认,再动手。
 
+- **空气盒 / 周期单元盒建完一律设成透明**(用户要求,便于在 GUI 里看清内部结构;只影响显示、不影响求解)。
+  MCP 暂无对应工具,用 COM:`oEditor.ChangeProperty(["NAME:AllTabs",["NAME:Geometry3DAttributeTab",
+  ["NAME:PropServers","<盒名>"],["NAME:ChangedProps",["NAME:Transparent","Value:=",0.9]]]])`。
+  每个新 design 都要做一次(复制/新建 design 不会继承)。
 ## 5. 2D sheet → 导体
 - `create_rectangle` / `create_polyline` / `create_circle` 建的是 sheet,本身不是导体;当导体用要 `assign_perfect_e`。
   **端口 sheet 不要赋 PE**。
